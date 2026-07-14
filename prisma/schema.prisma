@@ -1,0 +1,80 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id           String        @id @default(cuid())
+  name         String?
+  email        String        @unique
+  password     String
+  createdAt    DateTime      @default(now())
+  habits       Habit[]
+  reflections  Reflection[]
+  achievements Achievement[]
+}
+
+model Habit {
+  id          String     @id @default(cuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  time        String?
+  color       String     @default("indigo")
+  icon        String     @default("activity")
+  frequency   String     @default("daily") // daily, weekly
+  goal        Int        @default(1)
+  difficulty  String     @default("medium") // easy, medium, hard
+  priority    String     @default("medium") // low, medium, high
+  category    String     @default("productivity") // health, fitness, learning, productivity, mindfulness
+  createdAt   DateTime   @default(now())
+  logs        HabitLog[]
+  streak      Streak?
+}
+
+model HabitLog {
+  id        String   @id @default(cuid())
+  habitId   String
+  habit     Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  date      DateTime // Only store the date part
+  completed Boolean  @default(false)
+
+  @@unique([habitId, date])
+}
+
+model Streak {
+  id            String @id @default(cuid())
+  habitId       String @unique
+  habit         Habit  @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  currentStreak Int    @default(0)
+  longestStreak Int    @default(0)
+}
+
+model Reflection {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      DateTime
+  content   String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, date])
+}
+
+model Achievement {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  unlockedAt DateTime @default(now())
+
+  @@unique([userId, name])
+}
