@@ -1,75 +1,52 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 import { DashboardClient } from "./client";
-import { startOfDay, subDays, format } from "date-fns";
+import { formatDay, weekday } from "@/lib/dates";
+import { activityStreak, momentum, progressOn } from "@/lib/habit-stats";
+import { loadHabits, toHabitView } from "@/lib/habits";
+import { requireUser } from "@/lib/session";
+import { getToday } from "@/lib/timezone";
 
-export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Dashboard" };
+
+function greetingAt(timeZone: string): string {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone }).format(new Date())
+  );
+  if (hour < 12) return "Good morning";
+  return hour < 17 ? "Good afternoon" : "Good evening";
+}
 
 export default async function DashboardPage() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user) redirect("/login");
-  const userId = (session.user as { id: string }).id;
+  const user = await requireUser();
+  const { timeZone, today } = await getToday();
+  const habits = await loadHabits(user.id, timeZone);
 
-  const today = startOfDay(new Date());
-  const fourteenDaysAgo = subDays(today, 14);
+  const progress = progressOn(habits, today);
+  const streak = activityStreak(habits, today);
+  const momentumScore = momentum(habits, today);
 
-  const [user, habits] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id: userId },
-      select: { name: true, email: true },
-    }),
-    prisma.habit.findMany({
-      where: { userId },
-      include: {
-        streak: true,
-        logs: {
-          where: { date: { gte: today } },
-        },
-      },
-      orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
-    }),
-  ]);
-
-  // Fetch last 14 days of logs for momentum
-  const recentLogs = await prisma.habitLog.findMany({
-    where: {
-      habit: { userId },
-      date: { gte: fourteenDaysAgo },
-      completed: true,
-    },
-  });
-
-  const totalHabits = habits.length;
-  const completedToday = habits.filter((h) => h.logs.some((l) => l.completed)).length;
-
-  const allStreaks = habits.map((h) => h.streak?.currentStreak ?? 0);
-  const currentStreak = allStreaks.length > 0 ? Math.max(...allStreaks) : 0;
-  const longestStreak = habits.map((h) => h.streak?.longestStreak ?? 0).reduce((a, b) => Math.max(a, b), 0);
-
-  // Momentum Score: ratio of days with at least one completion in last 14 days
-  const daySet = new Set(recentLogs.map((l) => format(new Date(l.date), "yyyy-MM-dd")));
-  const momentumScore = Math.round((daySet.size / 14) * 100);
-
-  // Productivity Score: weighted average
+  // 40% today's completions, 40% current streak against the personal best, 20% momentum.
   const productivityScore = Math.round(
-    (completedToday / Math.max(totalHabits, 1)) * 40 +
-    (currentStreak / Math.max(longestStreak, 1)) * 40 +
-    (momentumScore / 100) * 20
+    (progress.done / Math.max(progress.due, 1)) * 40 +
+      (streak.current / Math.max(streak.longest, 1)) * 40 +
+      momentumScore * 0.2
   );
 
   return (
     <DashboardClient
+      habits={habits.map((habit) => toHabitView(habit, today))}
       stats={{
-        completedToday,
-        totalHabits,
-        currentStreak,
-        longestStreak,
+        completedToday: progress.done,
+        dueToday: progress.due,
+        currentStreak: streak.current,
+        longestStreak: streak.longest,
         momentumScore,
         productivityScore,
       }}
-      userName={user?.name || user?.email.split("@")[0] || "there"}
+      userName={user.name || user.email.split("@")[0]}
+      greeting={greetingAt(timeZone)}
+      dateLabel={formatDay(today, { weekday: "long", month: "long", day: "numeric" })}
+      quoteIndex={weekday(today)}
     />
   );
 }

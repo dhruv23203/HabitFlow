@@ -1,85 +1,32 @@
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { unlockAchievements } from "@/lib/achievements";
+import { ApiError, readBody, userRoute } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
-import { startOfDay } from "date-fns";
+import { habitInput, habitUpdate } from "@/lib/validation";
 
-export async function GET(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user) return new NextResponse("Unauthorized", { status: 401 });
+const MAX_HABITS = 100;
 
-  const userId = (session.user as any).id;
-  const today = startOfDay(new Date());
+export const POST = userRoute(async (req, user) => {
+  const data = await readBody(req, habitInput);
+  if ((await prisma.habit.count({ where: { userId: user.id } })) >= MAX_HABITS) {
+    throw new ApiError(400, `You can track up to ${MAX_HABITS} habits.`);
+  }
 
-  const habits = await prisma.habit.findMany({
-    where: { userId },
-    include: {
-      streak: true,
-      logs: {
-        where: { date: { gte: today } },
-      },
-    },
-    orderBy: [
-      { priority: "desc" },
-      { createdAt: "desc" },
-    ],
-  });
+  await prisma.habit.create({ data: { ...data, userId: user.id } });
+  return { achievements: await unlockAchievements(user.id) };
+});
 
-  // Get all logs for heatmap (last 180 days)
-  const sixMonthsAgo = new Date();
-  sixMonthsAgo.setDate(sixMonthsAgo.getDate() - 180);
-  const allLogs = await prisma.habitLog.findMany({
-    where: {
-      habit: { userId },
-      date: { gte: sixMonthsAgo },
-    },
-  });
+export const PUT = userRoute(async (req, user) => {
+  const { id, ...data } = await readBody(req, habitUpdate);
+  const { count } = await prisma.habit.updateMany({ where: { id, userId: user.id }, data });
+  if (count === 0) throw new ApiError(404, "Habit not found.");
+  return { success: true };
+});
 
-  return NextResponse.json({ habits, allLogs });
-}
+export const DELETE = userRoute(async (req, user) => {
+  const id = new URL(req.url).searchParams.get("id");
+  if (!id) throw new ApiError(400, "Missing habit id.");
 
-export async function POST(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user) return new NextResponse("Unauthorized", { status: 401 });
-
-  const userId = (session.user as any).id;
-  const body = await req.json();
-
-  const habit = await prisma.habit.create({
-    data: { userId, ...body },
-  });
-
-  // Create an initial streak record
-  await prisma.streak.create({
-    data: { habitId: habit.id, currentStreak: 0, longestStreak: 0 },
-  });
-
-  return NextResponse.json(habit);
-}
-
-export async function PUT(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user) return new NextResponse("Unauthorized", { status: 401 });
-
-  const body = await req.json();
-  const { id, ...data } = body;
-
-  const habit = await prisma.habit.update({
-    where: { id },
-    data,
-  });
-
-  return NextResponse.json(habit);
-}
-
-export async function DELETE(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user) return new NextResponse("Unauthorized", { status: 401 });
-
-  const { searchParams } = new URL(req.url);
-  const id = searchParams.get("id");
-  if (!id) return new NextResponse("Missing id", { status: 400 });
-
-  await prisma.habit.delete({ where: { id } });
-  return NextResponse.json({ success: true });
-}
+  const { count } = await prisma.habit.deleteMany({ where: { id, userId: user.id } });
+  if (count === 0) throw new ApiError(404, "Habit not found.");
+  return { success: true };
+});

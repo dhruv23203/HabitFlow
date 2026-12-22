@@ -1,24 +1,24 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = "file:./dev.db"
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
 model User {
-  id           String        @id @default(cuid())
-  name         String?
-  email        String        @unique
-  password     String
-  createdAt    DateTime      @default(now())
-  habits       Habit[]
-  reflections  Reflection[]
-  achievements Achievement[]
+  id             String        @id @default(cuid())
+  name           String?
+  email          String        @unique
+  password       String? // null for accounts that only sign in with Google
+  googleId       String?       @unique
+  sessionVersion Int           @default(0) // bumped on password change to sign out other devices
+  createdAt      DateTime      @default(now())
+  habits         Habit[]
+  reflections    Reflection[]
+  achievements   Achievement[]
 }
 
 model Habit {
@@ -27,42 +27,35 @@ model Habit {
   user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   name        String
   description String?
-  time        String?
+  time        String? // reminder time, "HH:mm" in the user's own time zone
   color       String     @default("indigo")
-  icon        String     @default("activity")
   frequency   String     @default("daily") // daily, weekly
-  goal        Int        @default(1)
+  goal        Int        @default(1) // completions per week, for weekly habits
   difficulty  String     @default("medium") // easy, medium, hard
   priority    String     @default("medium") // low, medium, high
   category    String     @default("productivity") // health, fitness, learning, productivity, mindfulness
   createdAt   DateTime   @default(now())
   logs        HabitLog[]
-  streak      Streak?
+
+  @@index([userId])
 }
 
+// Dates are calendar days as the user saw them, not instants. See lib/dates.ts.
 model HabitLog {
   id        String   @id @default(cuid())
   habitId   String
   habit     Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
-  date      DateTime // Only store the date part
+  date      DateTime @db.Date
   completed Boolean  @default(false)
 
   @@unique([habitId, date])
-}
-
-model Streak {
-  id            String @id @default(cuid())
-  habitId       String @unique
-  habit         Habit  @relation(fields: [habitId], references: [id], onDelete: Cascade)
-  currentStreak Int    @default(0)
-  longestStreak Int    @default(0)
 }
 
 model Reflection {
   id        String   @id @default(cuid())
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  date      DateTime
+  date      DateTime @db.Date
   content   String
   createdAt DateTime @default(now())
 
@@ -77,4 +70,13 @@ model Achievement {
   unlockedAt DateTime @default(now())
 
   @@unique([userId, name])
+}
+
+// Fixed-window counters for sign-in and sign-up attempts.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
 }

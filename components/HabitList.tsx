@@ -1,209 +1,140 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence } from "framer-motion";
-import { Habit, HabitLog, Streak } from "@/types";
+import { Plus, Search } from "lucide-react";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { HabitCard } from "@/components/HabitCard";
 import { HabitForm } from "@/components/HabitForm";
 import { Button } from "@/components/ui/button";
-import { Plus, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { useHabitStore } from "@/hooks/useHabits";
-import { notifyHabitsChanged } from "@/lib/habit-events";
+import { useHabitToggle } from "@/hooks/useHabitToggle";
+import { celebrate, send } from "@/lib/client-api";
+import { CATEGORIES } from "@/lib/habit-options";
+import type { HabitInput } from "@/lib/validation";
+import type { HabitView } from "@/types/habit";
 
-interface HabitWithRelations extends Habit {
-  logs: HabitLog[];
-  streak: Streak | null;
-}
-
-export function HabitList() {
+export function HabitList({ habits: savedHabits }: { habits: HabitView[] }) {
   const router = useRouter();
-  const { habits, logs, streaks, setHabits, setLogs, setStreaks, toggleHabitLog } = useHabitStore();
-  const [loading, setLoading] = useState(true);
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
+  const { habits, toggle } = useHabitToggle(savedHabits);
+  const [form, setForm] = useState<{ habit: HabitView | null } | null>(null);
+  const [deleting, setDeleting] = useState<HabitView | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [filterCategory, setFilterCategory] = useState<string>("all");
+  const [category, setCategory] = useState("all");
 
-  const fetchHabits = useCallback(async (showLoading = false) => {
-    if (showLoading) {
-      setLoading(true);
-    }
-    try {
-      const res = await fetch("/api/habits", { cache: "no-store" });
-      const data = await res.json();
-      const habitsData: HabitWithRelations[] = data.habits;
-      setHabits(habitsData.map((h) => ({ ...h, streak: undefined, logs: undefined } as unknown as Habit)));
-      const allStreaks: Streak[] = habitsData.filter((h) => h.streak).map((h) => h.streak as Streak);
-      const allLogs: HabitLog[] = habitsData.flatMap((h) => h.logs || []);
-      setStreaks(allStreaks);
-      setLogs(allLogs);
-    } finally {
-      setLoading(false);
-    }
-  }, [setHabits, setStreaks, setLogs]);
-
-  useEffect(() => {
-    fetchHabits(true);
-  }, [fetchHabits]);
-
-  const handleToggle = async (habitId: string, completed: boolean) => {
-    const now = new Date();
-    toggleHabitLog(habitId, now);
-    const res = await fetch("/api/habits/log", {
-      method: "POST",
-      body: JSON.stringify({ habitId, date: now.toISOString(), completed }),
-      headers: { "Content-Type": "application/json" },
-    });
-    if (!res.ok) {
-      await fetchHabits();
-      return;
-    }
-    await fetchHabits();
-    notifyHabitsChanged();
-    router.refresh();
-  };
-
-  const handleSave = async (habitData: Partial<Habit>) => {
-    let res: Response;
-    if (editingHabit) {
-      res = await fetch("/api/habits", {
-        method: "PUT",
-        body: JSON.stringify({ id: editingHabit.id, ...habitData }),
-        headers: { "Content-Type": "application/json" },
-      });
+  const handleSave = async (input: HabitInput) => {
+    if (form?.habit) {
+      await send("PUT", "/api/habits", { id: form.habit.id, ...input });
     } else {
-      res = await fetch("/api/habits", {
-        method: "POST",
-        body: JSON.stringify(habitData),
-        headers: { "Content-Type": "application/json" },
-      });
+      const { achievements } = await send<{ achievements: string[] }>("POST", "/api/habits", input);
+      celebrate(achievements);
     }
-    if (!res.ok) return;
-    setFormOpen(false);
-    setEditingHabit(null);
-    await fetchHabits();
-    notifyHabitsChanged();
+    setForm(null);
     router.refresh();
   };
 
-  const handleDelete = async (habitId: string) => {
-    const res = await fetch(`/api/habits?id=${habitId}`, { method: "DELETE" });
-    if (!res.ok) return;
-    await fetchHabits();
-    notifyHabitsChanged();
+  const handleDelete = async (habit: HabitView) => {
+    await send("DELETE", `/api/habits?id=${encodeURIComponent(habit.id)}`);
     router.refresh();
   };
 
-  const handleEdit = (habit: Habit) => {
-    setEditingHabit(habit);
-    setFormOpen(true);
-  };
-
-  const today = new Date();
-  const todayLog = (habitId: string) =>
-    logs.find(
-      (l) => l.habitId === habitId && new Date(l.date).toDateString() === today.toDateString()
-    );
-
-  const filtered = habits
-    .filter((h) => {
-      if (filterCategory !== "all" && h.category !== filterCategory) return false;
-      if (searchQuery && !h.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
-      return true;
-    })
-    .sort((a, b) => {
-      const priorityOrder = { high: 0, medium: 1, low: 2 };
-      return (priorityOrder[a.priority as keyof typeof priorityOrder] ?? 1) - (priorityOrder[b.priority as keyof typeof priorityOrder] ?? 1);
-    });
-
-  const categories = ["all", "health", "fitness", "learning", "productivity", "mindfulness"];
+  const query = searchQuery.trim().toLowerCase();
+  const filtered = habits.filter(
+    (habit) => (category === "all" || habit.category === category) && habit.name.toLowerCase().includes(query)
+  );
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="relative w-72">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:w-72">
+          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
           <Input
+            type="search"
+            aria-label="Search habits"
             placeholder="Search habits..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 bg-white dark:bg-[#111113] border-zinc-200 dark:border-white/[0.08]"
+            className="border-zinc-200 bg-white pl-9 dark:border-white/[0.08] dark:bg-[#111113]"
           />
         </div>
         <Button
-          onClick={() => { setEditingHabit(null); setFormOpen(true); }}
-          className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-500/30"
+          onClick={() => setForm({ habit: null })}
+          className="gap-2 bg-indigo-600 text-white shadow-sm shadow-indigo-500/30 hover:bg-indigo-700"
         >
-          <Plus className="h-4 w-4" />
-          Add Habit
+          <Plus className="h-4 w-4" /> New Habit
         </Button>
       </div>
 
-      {/* Category filter chips */}
-      <div className="flex gap-2 flex-wrap">
-        {categories.map((cat) => (
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by category">
+        {["all", ...CATEGORIES].map((option) => (
           <button
-            key={cat}
-            onClick={() => setFilterCategory(cat)}
-            className={`rounded-full px-3 py-1 text-xs font-medium capitalize transition-all ${
-              filterCategory === cat
-                ? "bg-indigo-600 dark:bg-indigo-500/20 text-white dark:text-indigo-400 shadow-sm ring-1 ring-indigo-500/50"
-                : "bg-white dark:bg-[#111113] text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-white/[0.08] hover:bg-zinc-50 dark:hover:bg-white/[0.03]"
+            key={option}
+            type="button"
+            aria-pressed={category === option}
+            onClick={() => setCategory(option)}
+            className={`rounded-full px-3 py-1.5 text-xs font-medium capitalize transition-colors ${
+              category === option
+                ? "bg-indigo-600 text-white"
+                : "border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 dark:border-white/[0.08] dark:bg-[#111113] dark:text-zinc-400 dark:hover:border-white/20"
             }`}
           >
-            {cat}
+            {option}
           </button>
         ))}
       </div>
 
-      {/* Habit Grid */}
-      {loading ? (
-        <div className="grid gap-3">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-24 rounded-2xl bg-zinc-100 dark:bg-white/[0.03] animate-pulse" />
-          ))}
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-center">
-          <div className="h-16 w-16 rounded-2xl bg-indigo-50 dark:bg-indigo-900/20 flex items-center justify-center mb-4">
+      {habits.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-16 text-center">
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-50 dark:bg-indigo-900/20">
             <Plus className="h-8 w-8 text-indigo-500" />
           </div>
           <p className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">No habits yet</p>
-          <p className="mt-1 text-sm text-zinc-500">Create your first habit to start tracking</p>
+          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Create your first habit to start tracking</p>
           <Button
-            onClick={() => setFormOpen(true)}
-            className="mt-6 gap-2 bg-indigo-600 hover:bg-indigo-700 text-white"
+            onClick={() => setForm({ habit: null })}
+            className="mt-6 gap-2 bg-indigo-600 text-white hover:bg-indigo-700"
           >
             <Plus className="h-4 w-4" /> Create Habit
           </Button>
         </div>
+      ) : filtered.length === 0 ? (
+        <div className="py-16 text-center">
+          <p className="font-semibold text-zinc-900 dark:text-zinc-100">No matching habits</p>
+          <Button
+            variant="link"
+            onClick={() => {
+              setSearchQuery("");
+              setCategory("all");
+            }}
+          >
+            Clear filters
+          </Button>
+        </div>
       ) : (
-        <AnimatePresence mode="popLayout">
-          <div className="grid gap-3">
+        <div className="grid gap-3">
+          <AnimatePresence mode="popLayout">
             {filtered.map((habit) => (
               <HabitCard
                 key={habit.id}
                 habit={habit}
-                log={todayLog(habit.id)}
-                streak={streaks.find((s) => s.habitId === habit.id)}
-                onToggle={handleToggle}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
+                onToggle={toggle}
+                onEdit={() => setForm({ habit })}
+                onDelete={() => setDeleting(habit)}
               />
             ))}
-          </div>
-        </AnimatePresence>
+          </AnimatePresence>
+        </div>
       )}
 
-      {formOpen && (
-        <HabitForm
-          key={editingHabit?.id ?? "new"}
-          open={formOpen}
-          onClose={() => { setFormOpen(false); setEditingHabit(null); }}
-          onSave={handleSave}
-          initialData={editingHabit}
+      {form && <HabitForm habit={form.habit} onClose={() => setForm(null)} onSave={handleSave} />}
+      {deleting && (
+        <ConfirmDialog
+          title={`Delete "${deleting.name}"?`}
+          description="This also deletes its history and streak. It can't be undone."
+          confirmLabel="Delete habit"
+          onConfirm={() => handleDelete(deleting)}
+          onClose={() => setDeleting(null)}
         />
       )}
     </div>

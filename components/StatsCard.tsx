@@ -24,14 +24,14 @@ export function StatsCard({
 }: StatsCardProps) {
   return (
     <Card className={cn("overflow-hidden border-zinc-100 dark:border-white/[0.08] dark:bg-[#111113] shadow-sm", className)}>
-      <CardContent className="p-6">
-        <div className="flex items-center justify-between">
+      <CardContent className="px-4 sm:px-6 sm:py-2">
+        <div className="flex items-center justify-between gap-2">
           <div className="space-y-1">
             <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
               {title}
             </p>
             <div className="flex items-baseline gap-2">
-              <h2 className="text-3xl font-bold tracking-tight text-zinc-900 dark:text-white">
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900 dark:text-white">
                 {value}
               </h2>
               {trend && (
@@ -49,7 +49,7 @@ export function StatsCard({
               )}
             </div>
           </div>
-          <div className="rounded-full bg-indigo-50 dark:bg-indigo-500/10 p-3">
+          <div className="rounded-full bg-indigo-50 dark:bg-indigo-500/10 p-2 sm:p-3">
             <Icon className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
           </div>
         </div>

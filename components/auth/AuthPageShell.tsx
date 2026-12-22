@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TimezoneSync } from "@/components/TimezoneSync";
 import { CheckCircle2, Clock3, Flame, LineChart } from "lucide-react";
 
 type AuthPageShellProps = {
@@ -16,6 +17,7 @@ const previewHabits = [
 export function AuthPageShell({ title, subtitle, children }: AuthPageShellProps) {
   return (
     <div className="relative min-h-screen overflow-hidden bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50">
+      <TimezoneSync />
       <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(79,70,229,0.12),transparent_34%),linear-gradient(225deg,rgba(16,185,129,0.10),transparent_36%)] dark:bg-[linear-gradient(135deg,rgba(79,70,229,0.18),transparent_34%),linear-gradient(225deg,rgba(16,185,129,0.12),transparent_36%)]" />
       <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(24,24,27,0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgba(24,24,27,0.06)_1px,transparent_1px)] bg-[size:48px_48px] opacity-40 dark:bg-[linear-gradient(to_right,rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.05)_1px,transparent_1px)]" />
 
@@ -40,9 +42,9 @@ export function AuthPageShell({ title, subtitle, children }: AuthPageShellProps)
             <LineChart className="h-3.5 w-3.5" />
             Build routines with clarity
           </div>
-          <h1 className="mt-8 text-5xl font-extrabold tracking-tight text-zinc-950 dark:text-white">
+          <p className="mt-8 text-5xl font-extrabold tracking-tight text-zinc-950 dark:text-white">
             Keep every habit close to the moment it matters.
-          </h1>
+          </p>
           <p className="mt-5 max-w-xl text-lg leading-8 text-zinc-600 dark:text-zinc-300">
             Track streaks, set reminder times, and see what is coming next from one calm dashboard.
           </p>
@@ -74,15 +76,15 @@ export function AuthPageShell({ title, subtitle, children }: AuthPageShellProps)
 
           <div className="mt-6 inline-flex items-center gap-2 rounded-2xl border border-orange-100 bg-white/70 px-4 py-3 text-sm font-medium text-zinc-700 shadow-lg shadow-zinc-900/5 dark:border-orange-500/20 dark:bg-zinc-900/70 dark:text-zinc-200">
             <Flame className="h-4 w-4 text-orange-500" />
-            7 day streak preview
+            Watch your streaks grow, day by day
           </div>
         </section>
 
         <section className="mx-auto w-full max-w-md">
           <div className="mb-8 text-center lg:text-left">
-            <h2 className="text-3xl font-bold tracking-tight text-zinc-950 dark:text-white">
+            <h1 className="text-3xl font-bold tracking-tight text-zinc-950 dark:text-white">
               {title}
-            </h2>
+            </h1>
             <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
               {subtitle}
             </p>

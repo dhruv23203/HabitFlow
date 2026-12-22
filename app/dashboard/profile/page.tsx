@@ -1,24 +1,31 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 import { ProfileClient } from "./client";
+import { dayKeyAt, formatDay } from "@/lib/dates";
+import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/session";
+import { getTimeZone } from "@/lib/timezone";
+
+export const metadata: Metadata = { title: "Profile" };
 
 export default async function ProfilePage() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user) redirect("/login");
-  const userId = (session.user as any).id;
-
-  const user = await prisma.user.findUnique({ where: { id: userId } });
-  const habits = await prisma.habit.count({ where: { userId } });
-  const totalLogs = await prisma.habitLog.count({ where: { habit: { userId }, completed: true } });
-  const achievements = await prisma.achievement.findMany({ where: { userId } });
+  const user = await requireUser();
+  const [timeZone, habits, completions, achievements] = await Promise.all([
+    getTimeZone(),
+    prisma.habit.count({ where: { userId: user.id } }),
+    prisma.habitLog.count({ where: { habit: { userId: user.id }, completed: true } }),
+    prisma.achievement.findMany({ where: { userId: user.id }, orderBy: { unlockedAt: "asc" } }),
+  ]);
+  const format = (date: Date) =>
+    formatDay(dayKeyAt(date, timeZone), { month: "short", day: "numeric", year: "numeric" });
 
   return (
     <ProfileClient
-      email={user?.email || ""}
-      stats={{ habits, totalLogs, achievements: achievements.length }}
-      achievements={achievements.map((a) => ({ ...a, unlockedAt: a.unlockedAt.toISOString() }))}
+      name={user.name}
+      email={user.email}
+      memberSince={format(user.createdAt)}
+      hasPassword={user.password !== null}
+      stats={{ habits, completions }}
+      unlocked={Object.fromEntries(achievements.map((a) => [a.name, format(a.unlockedAt)]))}
     />
   );
 }

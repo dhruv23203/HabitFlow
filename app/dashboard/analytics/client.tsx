@@ -5,6 +5,7 @@ import { AnalyticsChart } from "@/components/AnalyticsChart";
 import { Heatmap } from "@/components/Heatmap";
 import { InsightCard } from "@/components/InsightCard";
 import { StatsCard } from "@/components/StatsCard";
+import type { Insight } from "./insights";
 import { BarChart2, CheckCircle2, Flame, Target } from "lucide-react";
 
 type ChartPoint = {
@@ -12,12 +13,6 @@ type ChartPoint = {
   value: number;
   completed?: number;
   total?: number;
-};
-
-type Insight = {
-  type: "tip" | "trend" | "warning";
-  title: string;
-  message: string;
 };
 
 type AnalyticsStats = {
@@ -30,8 +25,7 @@ type AnalyticsStats = {
 type AnalyticsClientProps = {
   dailyData: ChartPoint[];
   habitConsistencyData: ChartPoint[];
-  allLogs: { id: string; habitId: string; date: string; completed: boolean }[];
-  totalHabits: number;
+  heatmapDays: { label: string; count: number }[];
   insights: Insight[];
   stats: AnalyticsStats;
 };
@@ -49,28 +43,20 @@ const itemVariants = {
 export function AnalyticsClient({
   dailyData,
   habitConsistencyData,
-  allLogs,
-  totalHabits,
+  heatmapDays,
   insights,
   stats,
 }: AnalyticsClientProps) {
   return (
-    <motion.div
-      variants={containerVariants}
-      initial="hidden"
-      animate="visible"
-      className="space-y-8"
-    >
+    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-8">
       <motion.div variants={itemVariants}>
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-          Analytics
-        </h1>
+        <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">Analytics</h1>
         <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
           Performance signals based on your own habit history.
         </p>
       </motion.div>
 
-      <motion.div variants={itemVariants} className="grid grid-cols-3 gap-4">
+      <motion.div variants={itemVariants} className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatsCard
           title="Total Completions"
           value={stats.totalCompletions}
@@ -83,25 +69,18 @@ export function AnalyticsClient({
           icon={BarChart2}
           description="Last 30 days"
         />
-        <StatsCard
-          title="Best Streak"
-          value={`${stats.bestStreak}d`}
-          icon={Flame}
-          description="Personal record"
-        />
+        <StatsCard title="Best Streak" value={`${stats.bestStreak}d`} icon={Flame} description="Days in a row" />
       </motion.div>
 
-      <div className="grid grid-cols-2 gap-6">
+      <div className="grid gap-6 lg:grid-cols-2">
         <motion.div
           variants={itemVariants}
-          className="space-y-4 rounded-2xl border border-zinc-100 bg-white p-6 shadow-sm dark:border-white/[0.08] dark:bg-[#111113]"
+          className="min-w-0 space-y-4 rounded-2xl border border-zinc-100 bg-white p-6 shadow-sm dark:border-white/[0.08] dark:bg-[#111113]"
         >
           <div>
-            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-              Daily Completion Rate
-            </h2>
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">Daily Completion Rate</h2>
             <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-              Percent of your active habits completed each day over the last 14 days.
+              Share of the habits due each day that you completed, over the last 14 days.
             </p>
           </div>
           <AnalyticsChart
@@ -117,14 +96,12 @@ export function AnalyticsClient({
 
         <motion.div
           variants={itemVariants}
-          className="space-y-4 rounded-2xl border border-zinc-100 bg-white p-6 shadow-sm dark:border-white/[0.08] dark:bg-[#111113]"
+          className="min-w-0 space-y-4 rounded-2xl border border-zinc-100 bg-white p-6 shadow-sm dark:border-white/[0.08] dark:bg-[#111113]"
         >
           <div>
-            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-              Habit Consistency
-            </h2>
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">Habit Consistency</h2>
             <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-              Completion percentage for each habit over the last 30 days.
+              How often you completed each habit when it was due, over the last 30 days.
             </p>
           </div>
           <AnalyticsChart
@@ -152,7 +129,7 @@ export function AnalyticsClient({
               Strongest habit: {stats.strongestHabit}
             </p>
             <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-              This is based on your last 30 days of completion history.
+              Based on your completions over the last 30 days.
             </p>
           </div>
         </div>
@@ -160,21 +137,17 @@ export function AnalyticsClient({
 
       <motion.div
         variants={itemVariants}
-        className="space-y-4 rounded-2xl border border-zinc-100 bg-white p-6 shadow-sm dark:border-white/[0.08] dark:bg-[#111113]"
+        className="min-w-0 space-y-4 rounded-2xl border border-zinc-100 bg-white p-6 shadow-sm dark:border-white/[0.08] dark:bg-[#111113]"
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-            Activity Heatmap
-          </h2>
+          <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">Activity Heatmap</h2>
           <span className="text-xs text-zinc-400">Last 15 weeks</span>
         </div>
-        <Heatmap logs={allLogs} totalHabits={totalHabits} />
+        <Heatmap days={heatmapDays} />
       </motion.div>
 
       <motion.div variants={itemVariants} className="space-y-3">
-        <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-          Smart Insights
-        </h2>
+        <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">Smart Insights</h2>
         <div className="grid gap-3">
           {insights.map((insight) => (
             <InsightCard key={`${insight.title}-${insight.message}`} {...insight} />
