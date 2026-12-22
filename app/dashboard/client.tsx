@@ -3,17 +3,13 @@
 import { motion } from "framer-motion";
 import { StatsCard } from "@/components/StatsCard";
 import { HabitList } from "@/components/HabitList";
-import {
-  CheckCircle2,
-  Flame,
-  Trophy,
-  TrendingUp,
-} from "lucide-react";
+import { CheckCircle2, Flame, Trophy, TrendingUp } from "lucide-react";
 import { ProgressRing } from "@/components/ProgressRing";
+import type { HabitView } from "@/types/habit";
 
 interface DashboardStats {
   completedToday: number;
-  totalHabits: number;
+  dueToday: number;
   currentStreak: number;
   longestStreak: number;
   momentumScore: number;
@@ -41,48 +37,40 @@ const QUOTES = [
 ];
 
 export function DashboardClient({
+  habits,
   stats,
   userName,
+  greeting,
+  dateLabel,
+  quoteIndex,
 }: {
+  habits: HabitView[];
   stats: DashboardStats;
   userName: string;
+  greeting: string;
+  dateLabel: string;
+  quoteIndex: number;
 }) {
-  const quote = QUOTES[new Date().getDay() % QUOTES.length];
-  const completionRate =
-    stats.totalHabits > 0
-      ? Math.round((stats.completedToday / stats.totalHabits) * 100)
-      : 0;
+  const quote = QUOTES[quoteIndex % QUOTES.length];
+  const completionRate = stats.dueToday > 0 ? Math.round((stats.completedToday / stats.dueToday) * 100) : 0;
 
   return (
-    <motion.div
-      variants={containerVariants}
-      initial="hidden"
-      animate="visible"
-      className="space-y-8"
-    >
+    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-8">
       {/* Header */}
       <motion.div variants={itemVariants} className="space-y-1">
         <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-          Good{" "}
-          {new Date().getHours() < 12
-            ? "morning"
-            : new Date().getHours() < 17
-            ? "afternoon"
-            : "evening"}, {userName}{" "}
-          👋
+          {greeting}, {userName} 👋
         </h1>
-        <p className="text-sm text-zinc-500 dark:text-zinc-400 italic">
-          &quot;{quote}&quot;
-        </p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400 italic">&quot;{quote}&quot;</p>
       </motion.div>
 
       {/* Stats Grid */}
-      <motion.div variants={itemVariants} className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <motion.div variants={itemVariants} className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatsCard
           title="Habits Today"
-          value={`${stats.completedToday}/${stats.totalHabits}`}
+          value={`${stats.completedToday}/${stats.dueToday}`}
           icon={CheckCircle2}
-          description={`${completionRate}% completion rate`}
+          description={stats.dueToday > 0 ? `${completionRate}% complete` : "Nothing due today"}
         />
         <StatsCard
           title="Current Streak"
@@ -90,30 +78,26 @@ export function DashboardClient({
           icon={Flame}
           description="Consecutive days"
         />
-        <StatsCard
-          title="Longest Streak"
-          value={`${stats.longestStreak}d`}
-          icon={Trophy}
-          description="Personal best"
-        />
+        <StatsCard title="Longest Streak" value={`${stats.longestStreak}d`} icon={Trophy} description="Personal best" />
         <StatsCard
           title="Productivity Score"
           value={`${stats.productivityScore}%`}
           icon={TrendingUp}
-          description="Last 14 days"
+          description="Today, streak and momentum"
         />
       </motion.div>
 
       {/* Progress Row */}
-      <motion.div variants={itemVariants} className="grid grid-cols-2 gap-4">
+      <motion.div variants={itemVariants} className="grid gap-4 md:grid-cols-2">
         <div className="rounded-2xl border border-zinc-100 dark:border-white/[0.08] bg-white dark:bg-[#111113] p-6 col-span-1 flex items-center gap-6 shadow-sm">
-          <ProgressRing value={completionRate} label="Today's Progress" color="#6366f1" />
+          <ProgressRing value={completionRate} color="#6366f1" />
           <div>
             <div className="text-3xl font-bold text-zinc-900 dark:text-zinc-50">{completionRate}%</div>
-            <div className="text-sm text-zinc-500">
-              {stats.completedToday} of {stats.totalHabits} habits done
+            <div className="text-sm font-medium text-zinc-700 dark:text-zinc-300">Today&apos;s progress</div>
+            <div className="text-sm text-zinc-500 dark:text-zinc-400">
+              {stats.completedToday} of {stats.dueToday} habits done
             </div>
-            {stats.completedToday === stats.totalHabits && stats.totalHabits > 0 && (
+            {stats.completedToday === stats.dueToday && stats.dueToday > 0 && (
               <motion.div
                 initial={{ opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -126,12 +110,17 @@ export function DashboardClient({
         </div>
 
         <div className="rounded-2xl border border-zinc-100 dark:border-white/[0.08] bg-white dark:bg-[#111113] p-6 col-span-1 flex items-center gap-6 shadow-sm">
-          <ProgressRing value={stats.momentumScore} label="Momentum" color="#8b5cf6" />
+          <ProgressRing value={stats.momentumScore} color="#8b5cf6" />
           <div>
             <div className="text-3xl font-bold text-zinc-900 dark:text-zinc-50">{stats.momentumScore}%</div>
-            <div className="text-sm text-zinc-500">14-day consistency score</div>
+            <div className="text-sm font-medium text-zinc-700 dark:text-zinc-300">Momentum</div>
+            <div className="text-sm text-zinc-500 dark:text-zinc-400">Active days in the last 2 weeks</div>
             <div className="mt-2 text-xs text-zinc-400">
-              {stats.momentumScore >= 80 ? "🔥 Excellent momentum!" : stats.momentumScore >= 50 ? "💪 Keep it up!" : "📈 Room to grow"}
+              {stats.momentumScore >= 80
+                ? "🔥 Excellent momentum!"
+                : stats.momentumScore >= 50
+                  ? "💪 Keep it up!"
+                  : "📈 Room to grow"}
             </div>
           </div>
         </div>
@@ -140,18 +129,10 @@ export function DashboardClient({
       {/* Today's Habits */}
       <motion.div variants={itemVariants} className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
-            Today&apos;s Habits
-          </h2>
-          <span className="text-xs text-zinc-400 dark:text-zinc-500">
-            {new Date().toLocaleDateString("en-US", {
-              weekday: "long",
-              month: "long",
-              day: "numeric",
-            })}
-          </span>
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">Today&apos;s Habits</h2>
+          <span className="text-xs text-zinc-400 dark:text-zinc-500">{dateLabel}</span>
         </div>
-        <HabitList />
+        <HabitList habits={habits} />
       </motion.div>
     </motion.div>
   );

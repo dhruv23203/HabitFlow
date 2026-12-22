@@ -1,39 +1,17 @@
 "use client";
 
-import { useEffect } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { cn } from "@/lib/utils";
-import {
-  LayoutDashboard,
-  CheckCircle2,
-  BarChart2,
-  Focus,
-  CalendarDays,
-  User,
-  LogOut,
-} from "lucide-react";
+import { usePathname } from "next/navigation";
+import { CheckCircle2, LogOut } from "lucide-react";
 import { signOut } from "next-auth/react";
-
-const sidebarLinks = [
-  { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { name: "Habits", href: "/dashboard/habits", icon: CheckCircle2 },
-  { name: "Analytics", href: "/dashboard/analytics", icon: BarChart2 },
-  { name: "Focus Mode", href: "/dashboard/focus", icon: Focus },
-  { name: "Weekly Review", href: "/dashboard/review", icon: CalendarDays },
-  { name: "Profile", href: "/dashboard/profile", icon: User },
-];
+import { cn } from "@/lib/utils";
+import { navLinks } from "@/components/layout/nav-links";
 
 export function Sidebar() {
   const pathname = usePathname();
-  const router = useRouter();
-
-  useEffect(() => {
-    sidebarLinks.forEach((link) => router.prefetch(link.href));
-  }, [router]);
 
   return (
-    <div className="flex h-screen w-64 flex-col border-r border-zinc-200 dark:border-white/[0.06] bg-zinc-50/50 dark:bg-[#0A0A0A]/80 backdrop-blur-xl sticky top-0">
+    <aside className="hidden h-dvh w-64 shrink-0 lg:flex flex-col border-r border-zinc-200 dark:border-white/[0.06] bg-zinc-50/50 dark:bg-[#0A0A0A]/80 backdrop-blur-xl sticky top-0">
       <div className="flex h-16 shrink-0 items-center px-6">
         <Link href="/dashboard" className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 shadow-sm shadow-indigo-500/20">
@@ -45,14 +23,14 @@ export function Sidebar() {
         </Link>
       </div>
 
-      <nav className="flex flex-1 flex-col px-4 py-4 space-y-1">
-        {sidebarLinks.map((link) => {
+      <nav aria-label="Main" className="flex flex-1 flex-col px-4 py-4 space-y-1">
+        {navLinks.map((link) => {
           const isActive = pathname === link.href;
           return (
             <Link
               key={link.name}
               href={link.href}
-              prefetch
+              aria-current={isActive ? "page" : undefined}
               className={cn(
                 "group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-200",
                 isActive
@@ -83,6 +61,6 @@ export function Sidebar() {
           Logout
         </button>
       </div>
-    </div>
+    </aside>
   );
 }

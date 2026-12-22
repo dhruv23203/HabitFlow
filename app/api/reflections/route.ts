@@ -1,38 +1,19 @@
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { ApiError, readBody, userRoute } from "@/lib/api";
+import { dayKeyAt, keyToDate } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
-import { startOfDay } from "date-fns";
+import { reflectionInput } from "@/lib/validation";
 
-export async function POST(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user) return new NextResponse("Unauthorized", { status: 401 });
+export const POST = userRoute(async (req, user) => {
+  const { content, date: day } = await readBody(req, reflectionInput);
+  if (day > dayKeyAt(new Date(), "Pacific/Kiritimati")) {
+    throw new ApiError(400, "You can't write a reflection for the future.");
+  }
 
-  const userId = (session.user as any).id;
-  const { content, date } = await req.json();
-
-  const reflectionDate = startOfDay(new Date(date));
-
-  const reflection = await prisma.reflection.upsert({
-    where: { userId_date: { userId, date: reflectionDate } },
+  const date = keyToDate(day);
+  await prisma.reflection.upsert({
+    where: { userId_date: { userId: user.id, date } },
     update: { content },
-    create: { userId, date: reflectionDate, content },
+    create: { userId: user.id, date, content },
   });
-
-  return NextResponse.json(reflection);
-}
-
-export async function GET(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user) return new NextResponse("Unauthorized", { status: 401 });
-
-  const userId = (session.user as any).id;
-
-  const reflections = await prisma.reflection.findMany({
-    where: { userId },
-    orderBy: { date: "desc" },
-    take: 10,
-  });
-
-  return NextResponse.json(reflections);
-}
+  return { success: true };
+});

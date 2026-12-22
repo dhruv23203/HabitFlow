@@ -41,3 +41,9 @@ yarn-error.log*
 next-env.d.ts
 
 /app/generated/prisma
+!.env.example
+
+# local databases (never commit user data)
+*.db
+*.db-journal
+*.sqlite

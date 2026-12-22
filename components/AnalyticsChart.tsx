@@ -1,16 +1,6 @@
 "use client";
 
-import {
-  LineChart,
-  Line,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
+import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
 interface ChartData {
   name: string;
@@ -51,7 +41,11 @@ function CustomTooltip({ active, payload, label, unit = "" }: CustomTooltipProps
       <p className="mb-1 font-semibold text-zinc-700 dark:text-zinc-300">{label}</p>
       {payload.map((point) => (
         <p key={point.name} style={{ color: point.color }}>
-          {point.name}: <span className="font-bold">{point.value}{unit}</span>
+          {point.name}:{" "}
+          <span className="font-bold">
+            {point.value}
+            {unit}
+          </span>
           {point.payload?.completed !== undefined && point.payload?.total !== undefined ? (
             <span className="ml-1 text-zinc-500 dark:text-zinc-400">
               ({point.payload.completed}/{point.payload.total})
@@ -91,6 +85,7 @@ export function AnalyticsChart({
           <CartesianGrid strokeDasharray="3 3" stroke="#27272a30" vertical={false} />
           <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#71717a" }} axisLine={false} tickLine={false} />
           <YAxis
+            allowDecimals={false}
             domain={yAxisDomain}
             tick={{ fontSize: 11, fill: "#71717a" }}
             axisLine={false}
@@ -118,6 +113,7 @@ export function AnalyticsChart({
         <CartesianGrid strokeDasharray="3 3" stroke="#27272a30" vertical={false} />
         <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#71717a" }} axisLine={false} tickLine={false} />
         <YAxis
+          allowDecimals={false}
           domain={yAxisDomain}
           tick={{ fontSize: 11, fill: "#71717a" }}
           axisLine={false}
@@ -125,14 +121,7 @@ export function AnalyticsChart({
           tickFormatter={tickFormatter}
         />
         <Tooltip content={<CustomTooltip unit={unit} />} />
-        <Bar
-          dataKey="value"
-          fill={color}
-          radius={[6, 6, 0, 0]}
-          name={label}
-          maxBarSize={64}
-          activeBar={false}
-        />
+        <Bar dataKey="value" fill={color} radius={[6, 6, 0, 0]} name={label} maxBarSize={64} activeBar={false} />
       </BarChart>
     </ResponsiveContainer>
   );
